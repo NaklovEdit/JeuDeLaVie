@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu de la Vie - Conway</title>
+    <style>
+        body {
+            background-color: #1e1e1e;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 { margin-bottom: 5px; }
+
+        .controls {
+            margin: 15px 0;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            background-color: #4CAF50;
+            color: white;
+            font-weight: bold;
+        }
+
+        button.secondary { background-color: #2196F3; }
+        button.danger { background-color: #f44336; }
+        button:hover { opacity: 0.9; }
+
+        .hidden { display: none; }
+
+        #grid-container {
+            display: grid;
+            grid-template-columns: repeat(50, 20px); 
+            gap: 1px;
+            background-color: #333;
+            border: 1px solid #555;
+        }
+
+        .cell {
+            width: 20px;
+            height: 20px;
+            background-color: #2d2d2d;
+            cursor: pointer;
+        }
+
+        .cell.alive {
+            background-color: #fff;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        .rules {
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #aaa;
+            max-width: 600px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Le Jeu de la Vie</h1>
+        <div class="stats">
+            Génération : <span id="gen-count">0</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="btn-start">▶ Démarrer</button>
+        <button id="btn-pause" class="hidden">⏸ Pause</button>
+        <button id="btn-random" class="secondary">🎲 Aléatoire</button>
+        <button id="btn-clear" class="danger">🗑️ Vider</button>
+    </div>
+
+    <div id="grid-container"></div>
+
+    <div class="rules">
+        <p><strong>Règles :</strong> 1. Une cellule vit avec 2 ou 3 voisins. 2. Elle meurt sinon (isolement ou surpopulation). 3. Une cellule morte naît avec exactement 3 voisins.</p>
+    </div>
+
+    <script>
+        const gridContainer = document.getElementById('grid-container');
+        const btnStart = document.getElementById('btn-start');
+        const btnPause = document.getElementById('btn-pause');
+        const btnRandom = document.getElementById('btn-random');
+        const btnClear = document.getElementById('btn-clear');
+        const genCountSpan = document.getElementById('gen-count');
+
+        const ROWS = 30;
+        const COLS = 50;
+        let grid = [];
+        let isPlaying = false;
+        let timerId = null;
+        let generation = 0;
+
+        function init() {
+            gridContainer.style.gridTemplateColumns = `repeat(${COLS}, 20px)`;
+            grid = new Array(ROWS).fill(null).map(() => new Array(COLS).fill(0));
+            createGridUI();
+        }
+
+        function createGridUI() {
+            gridContainer.innerHTML = '';
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.y = y;
+                    cell.dataset.x = x;
+                    cell.addEventListener('mousedown', () => toggleCell(y, x));
+                    gridContainer.appendChild(cell);
+                }
+            }
+        }
+
+        function toggleCell(y, x) {
+            grid[y][x] = grid[y][x] === 1 ? 0 : 1;
+            render();
+        }
+
+        function render() {
+            const cells = document.querySelectorAll('.cell');
+            let index = 0;
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const cell = cells[index];
+                    if (grid[y][x] === 1) {
+                        cell.classList.add('alive');
+                    } else {
+                        cell.classList.remove('alive');
+                    }
+                    index++;
+                }
+            }
+            genCountSpan.textContent = generation;
+        }
+
+        function computeNextGen() {
+            let nextGrid = new Array(ROWS).fill(null).map(() => new Array(COLS).fill(0));
+
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const neighbors = countNeighbors(y, x);
+                    const state = grid[y][x];
+
+                    if (state === 1) {
+                        if (neighbors === 2 || neighbors === 3) {
+                            nextGrid[y][x] = 1;
+                        } else {
+                            nextGrid[y][x] = 0;
+                        }
+                    } else {
+                        if (neighbors === 3) {
+                            nextGrid[y][x] = 1;
+                        }
+                    }
+                }
+            }
+            
+            grid = nextGrid;
+            generation++;
+            render();
+        }
+
+        function countNeighbors(y, x) {
+            let count = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dy === 0 && dx === 0) continue;
+
+                    const ny = y + dy;
+                    const nx = x + dx;
+
+                    if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
+                        count += grid[ny][nx];
+                    }
+                }
+            }
+            return count;
+        }
+
+        function start() {
+            if (isPlaying) return;
+            isPlaying = true;
+            btnStart.classList.add('hidden');
+            btnPause.classList.remove('hidden');
+            timerId = setInterval(computeNextGen, 100);
+        }
+
+        function pause() {
+            isPlaying = false;
+            btnStart.classList.remove('hidden');
+            btnPause.classList.add('hidden');
+            clearInterval(timerId);
+        }
+
+        function randomize() {
+            pause();
+            generation = 0;
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    grid[y][x] = Math.random() > 0.7 ? 1 : 0;
+                }
+            }
+            render();
+        }
+
+        function clearGrid() {
+            pause();
+            generation = 0;
+            grid = new Array(ROWS).fill(null).map(() => new Array(COLS).fill(0));
+            render();
+        }
+
+        btnStart.addEventListener('click', start);
+        btnPause.addEventListener('click', pause);
+        btnRandom.addEventListener('click', randomize);
+        btnClear.addEventListener('click', clearGrid);
+
+        init();
+    </script>
+</body>
+</html>
